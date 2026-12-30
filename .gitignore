@@ -1,0 +1,8 @@
+# Notes for Claude, kept off GitHub
+CLAUDE.md
+CLAUDE.local.md
+claude/
+.claude/
+
+.DS_Store
+node_modules/

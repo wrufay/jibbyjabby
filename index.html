@@ -1,0 +1,637 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Musicasa</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=VT323&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--ink:#111;--grey:#c6c6c6;--hi:#fff;--lo:#7d7d7d;--sel:#ffe000;--red:#c8202c;--grass:#2f8424}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--grey);color:var(--ink);font:20px/1.15 "VT323","Apple SD Gothic Neo",sans-serif;user-select:none;-webkit-user-select:none;
+  display:grid;grid-template:34px minmax(0,1fr) auto/280px minmax(0,1fr) 300px;grid-template-areas:"top top top" "find board list" "bar bar bar"}
+button,input{font:inherit;color:inherit}
+input{user-select:text;-webkit-user-select:text}
+button{border:0;background:none;padding:0;cursor:pointer}
+:focus-visible{outline:2px dashed #111;outline-offset:-5px}
+img{display:block;max-width:100%}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+
+/* the grey raised and sunken look */
+#top>*,#find,#list,#bar,#kit,.pill,#modes button,#things button,.icon,#bar button{background:var(--grey);border:1px solid #111;box-shadow:inset 2px 2px var(--hi),inset -2px -2px var(--lo)}
+.pill:active,#modes button:active,#things button:active,.icon:active,#bar button:active,.down{box-shadow:inset 2px 2px var(--lo),inset -2px -2px var(--hi)!important}
+#q,#name,#results,#tracks{background:#fff;border:1px solid #111;box-shadow:inset 2px 2px #9a9a9a}
+
+#top{grid-area:top;display:grid;grid-template-columns:280px 150px 1fr 300px}
+#top>*{display:flex;align-items:center;justify-content:center;padding:0 12px;font-size:21px;white-space:nowrap;overflow:hidden}
+h1{font-size:24px;font-weight:400;margin:0}
+#find,#list{display:flex;flex-direction:column}
+#find{grid-area:find}#list{grid-area:list}
+.top{padding:10px 10px 8px;display:grid;gap:8px}
+#q{width:100%;height:40px;padding:0 10px;border-radius:0}
+#modes{display:flex}#modes button{flex:1;height:34px}
+#crumb{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:0 10px 8px}#crumb b{flex:1 0 100%;font-weight:400;font-size:22px;line-height:1.2}
+#results,#tracks{list-style:none;margin:0 10px 10px;padding:4px;overflow-y:auto;flex:1}
+.note{padding:4px 12px 10px;margin:0}
+.row{display:flex;align-items:center;gap:9px;padding:4px;cursor:grab;position:relative}
+.row:hover{background:#e6e6e6}.row.on{background:var(--sel)}
+.row .cover{width:42px;height:42px;border:1px solid #111;flex:none;cursor:inherit}
+.row .t{flex:1}
+.t b,.t span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.t b{font-weight:400;font-size:20px}.t span{font-size:17px;color:#444}.on .t span{color:#111}
+.icon{width:30px;height:34px;flex:none;font-size:19px;line-height:1}
+.row.before::before,#tracks.end::after{content:"";display:block;height:4px;background:var(--red)}
+.row.before::before{position:absolute;top:-2px;left:0;right:0}
+.moving{opacity:.35}
+.cover{touch-action:none}
+.cover img{width:100%;height:100%;object-fit:cover;background:#ddd}
+
+#board{grid-area:board;position:relative;overflow:hidden;border:1px solid #111;background:var(--grass) conic-gradient(#276f1e 25%,#0000 0 50%,#276f1e 0 75%,#0000 0) 0 0/6px 6px}
+#board.over{outline:4px solid var(--sel);outline-offset:-4px}
+#tools,#views{position:absolute;top:10px;display:flex;z-index:2}
+#tools{right:10px}#views{left:10px}
+.pill{height:36px;padding:0 13px;white-space:nowrap}
+.pill:hover{background:#d8d8d8}
+.pill.solid,[aria-pressed=true].pill,#modes [aria-pressed=true]{background:var(--sel)}
+.pill:disabled{color:#777;cursor:default}
+#empty{position:absolute;inset:0;display:grid;place-content:center;text-align:center;font-size:22px;padding:30px;margin:0;pointer-events:none;color:#fff}
+.card{position:absolute;width:var(--card,124px);cursor:grab;touch-action:none;background:var(--grey);border:1px solid #111;box-shadow:inset 2px 2px var(--hi),inset -2px -2px var(--lo),4px 4px #0006;padding:6px}
+.card .cover{width:100%;aspect-ratio:1;border:1px solid #111;cursor:inherit;display:block}
+.card.on{background:var(--sel)}
+.card .t{margin-top:4px;text-align:center}
+.card .icon{position:absolute;top:7px;opacity:0}
+.card .add{left:7px}.card .rm{right:7px}
+.card:hover .icon,.card:focus-within .icon,.card.on .icon{opacity:1}
+#ghost{position:fixed;z-index:9;width:84px;height:84px;border:4px solid #6b3a1c;pointer-events:none;box-shadow:5px 5px #0007;transform:translate(-50%,-50%)}
+#fghost{position:fixed;z-index:9;width:88px;pointer-events:none;transform:translate(-50%,-50%);image-rendering:pixelated}
+body.drag,body.drag *{cursor:grabbing!important}
+
+body.house :is(#cards,#empty,#tidy),body:not(.house) :is(#house,.only3d){display:none!important}
+#house{position:absolute;inset:0;display:flex;flex-direction:column}
+#stage{flex:1;min-height:0;position:relative;overflow:hidden}
+#town{position:absolute;top:0;left:0;image-rendering:pixelated;touch-action:none;display:block}
+#oops{position:absolute;inset:0;display:grid;place-content:center;color:#fff;font-size:18px;margin:0;padding:20px;text-align:center}
+#kit{padding:7px;display:grid;gap:6px}
+#things{display:flex;overflow-x:auto}
+#things button{flex:1 0 44px;height:52px;padding:3px;touch-action:pan-x;display:grid;place-items:center}
+#things button:hover{background:var(--sel)}
+#things img{width:44px;height:44px;image-rendering:pixelated;pointer-events:none}
+#paint,#edit{display:flex;gap:6px 12px;flex-wrap:wrap;align-items:center;min-height:36px}
+#paint span{display:flex;align-items:center;gap:0}#paint span i{font-style:normal;margin-right:5px}
+#paint span button{width:24px;height:24px;border:1px solid #111}
+#paint span button[aria-pressed=true]{box-shadow:inset 0 0 0 2px #fff,inset 0 0 0 4px #111}
+#kit .pill{height:32px;padding:0 11px}
+
+#tabs{display:flex;overflow-x:auto;align-items:flex-end;background:var(--grass);border:1px solid #111}
+#tabs button{flex:none;width:76px;padding:4px 4px 5px;font-size:18px;display:grid;justify-items:center;color:#fff}
+#tabs button:hover{background:#0003}#tabs [aria-pressed=true],#tabs [aria-pressed=true]:hover{background:var(--sel);color:#111}
+#tabs span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#tabs img{width:56px;height:56px;image-rendering:pixelated}
+#tabs .lit img{filter:drop-shadow(0 0 5px #ffef7a) brightness(1.2)}
+#tabs .new b{font-size:34px;line-height:56px;font-weight:400}
+#name{width:100%;font-size:26px;padding:5px 9px;border-radius:0}
+#acts{display:flex;flex-wrap:wrap}
+
+#bar{grid-area:bar;display:flex;align-items:center;gap:12px;padding:9px 14px;min-height:68px}
+#bar img{width:48px;height:48px;border:1px solid #111;flex:none}
+#bar .t{width:200px}
+#bar button{width:44px;height:42px;flex:none;display:grid;place-items:center;margin-right:-13px}
+#bar #next{margin-right:0}
+#bar svg{width:20px;height:20px;fill:currentColor}
+#bar #toggle{background:var(--sel)}
+#seek{flex:1}#vol{width:90px}
+input[type=range]{appearance:none;-webkit-appearance:none;background:none;height:26px;margin:0}
+input[type=range]::-webkit-slider-runnable-track{height:8px;background:#fff;border:1px solid #111;box-shadow:inset 2px 2px #9a9a9a}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:24px;margin-top:-9px;background:var(--grey);border:1px solid #111;box-shadow:inset 2px 2px #fff,inset -2px -2px #7d7d7d}
+input[type=range]::-moz-range-track{height:8px;background:#fff;border:1px solid #111}
+input[type=range]::-moz-range-thumb{width:12px;height:22px;background:var(--grey);border:1px solid #111;border-radius:0}
+#bar a{color:#111;white-space:nowrap}
+#toast{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);background:#ffffe1;border:1px solid #111;box-shadow:4px 4px #0006;padding:9px 16px;z-index:10;max-width:90vw}
+#toast:empty{display:none}
+
+@media(max-width:900px){
+  body{grid-template:30px minmax(0,1.25fr) minmax(0,1fr) auto/minmax(0,1fr) minmax(0,1fr);grid-template-areas:"top top" "board board" "find list" "bar bar";--card:92px}
+  #top{grid-template-columns:auto auto 1fr}#top>:last-child{display:none}
+  .top{padding:7px;gap:6px}#results,#tracks{margin:0 7px 7px}#vol{display:none}#name{font-size:22px}
+  #tabs img{width:40px;height:40px}#tabs .new b{line-height:40px}
+  #paint{flex-wrap:nowrap;overflow-x:auto}#paint>*{flex:none}
+  #tools .pill,#views .pill{padding:0 9px}
+  #bar{padding:7px 9px}#bar .t{flex:1;width:auto}
+}
+@media(max-width:560px){#views{top:50px}#seek,#prev,#bar img{display:none}}
+</style>
+</head>
+<body>
+<header id="top"><h1>Musicasa</h1><div id="people"></div><div id="townname"></div><div id="date"></div></header>
+<section id="find" aria-label="Find songs">
+  <div class="top">
+    <label class="sr" for="q">Search songs or artists</label>
+    <input id="q" type="search" placeholder="Song or artist" autocomplete="off" spellcheck="false">
+    <div id="modes"><button data-mode="song" aria-pressed="true">Songs</button><button data-mode="album" aria-pressed="false">Albums</button></div>
+  </div>
+  <div id="crumb" hidden><b id="crumbname"></b><button class="pill" id="back">Back</button><button class="pill solid" id="addall">Add album</button></div>
+  <p class="note" id="status" role="status"></p>
+  <ul id="results"></ul>
+</section>
+
+<main id="board" aria-label="Board">
+  <div id="views"><button class="pill" data-view="board">Board</button><button class="pill" data-view="house">House</button></div>
+  <div id="tools">
+    <button class="pill only3d" id="left" aria-label="Turn house left">&lt; Turn</button><button class="pill only3d" id="right" aria-label="Turn house right">Turn &gt;</button>
+    <button class="pill only3d" id="night" aria-pressed="false">Night</button>
+    <button class="pill" id="undo">Undo</button>
+    <button class="pill" id="tidy">Tidy up</button>
+  </div>
+  <div id="house">
+    <div id="stage"><canvas id="town" aria-label="Your house. Drag furniture to move it, click a picture to play it."></canvas><p id="oops" hidden>The 3D house couldn't start in this browser. Your songs and playlists still work.</p></div>
+    <div id="kit">
+      <div id="things" aria-label="Furniture"></div>
+      <div id="paint"></div>
+      <div id="edit" hidden><b id="editname"></b><button class="pill" id="turnit" data-do="turn">Turn it</button><button class="pill" data-do="big">Bigger</button><button class="pill" data-do="small">Smaller</button><button class="pill" data-do="rm">Remove</button><button class="pill" data-do="done">Done</button></div>
+    </div>
+  </div>
+  <p id="empty">Drag songs here to try them out</p>
+  <div id="cards"></div>
+</main>
+
+<section id="list" aria-label="Playlist">
+  <div class="top">
+    <div id="tabs"></div>
+    <label class="sr" for="name">House name</label>
+    <input id="name" maxlength="80" autocomplete="off" spellcheck="false">
+    <div id="acts">
+      <button class="pill solid" id="playall">Play all</button>
+      <button class="pill" id="copy">Copy list</button>
+      <button class="pill" id="del">Delete</button>
+    </div>
+  </div>
+  <p class="note" id="hint">Nobody lives here yet. Drag songs in.</p>
+  <ol id="tracks"></ol>
+</section>
+
+<footer id="bar" aria-label="Player">
+  <img id="art" alt="" hidden>
+  <div class="t"><b id="title">Pick up a song to hear it</b><span id="artist">30-second clips</span></div>
+  <button id="prev" aria-label="Previous"><svg viewBox="0 0 24 24"><path d="M5 5h3v14H5zM20 5v14L9 12z"/></svg></button>
+  <button id="toggle" aria-label="Play"><svg viewBox="0 0 24 24"><path id="glyph" d="M7 4l13 8-13 8z"/></svg></button>
+  <button id="next" aria-label="Next"><svg viewBox="0 0 24 24"><path d="M16 5h3v14h-3zM4 5l11 7-11 7z"/></svg></button>
+  <input id="seek" type="range" min="0" max="1" step="any" value="0" aria-label="Position in clip">
+  <input id="vol" type="range" min="0" max="1" step="any" value="0.8" aria-label="Volume">
+  <a id="full" target="_blank" rel="noopener" hidden>Full song on YouTube</a>
+</footer>
+<div id="toast" role="status"></div>
+
+<script src="three.min.js"></script>
+<script src="town.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const KEY = 'musicaz-v1', STORE = 'CA', FIRST_SEARCH = 'The Black Skirts';
+const newList = name => ({ id: String(Date.now()) + Math.random().toString(36).slice(2, 6), name, songs: [] });
+
+// ---------- saved state ----------
+// songs: id -> song. board: [{id, x, y}] with x/y as 0..1 so it fits any window. Last card is on top.
+let state = null, results = [], past = [];
+let mode = 'song', albums = [], open = null; // open = the album whose tracks are showing
+try { state = JSON.parse(localStorage.getItem(KEY)); } catch {}
+const firstRun = !state;
+if (firstRun) { const l = newList('My first house'); state = { songs: {}, board: [], lists: [l], active: l.id }; }
+
+const song = id => state.songs[id] || results.find(s => s.id === id);
+const active = () => state.lists.find(l => l.id === state.active) || state.lists[0];
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { toast("Couldn't save in this browser"); } };
+function change(fn) {
+  past.push(JSON.stringify(state)); if (past.length > 50) past.shift();
+  fn(); save(); draw();
+}
+function undo() { if (past.length) { state = JSON.parse(past.pop()); save(); draw(); } }
+let toastTimer;
+function toast(msg) { $('toast').textContent = msg; clearTimeout(toastTimer); toastTimer = setTimeout(() => $('toast').textContent = '', 2600); }
+
+// ---------- changes ----------
+const keep = id => { const s = song(id); if (s) state.songs[id] = s; };
+function putOnBoard(id, x, y) { keep(id); state.board = state.board.filter(c => c.id !== id); state.board.push({ id, x, y }); }
+function putInList(id, at) {
+  keep(id); const l = active(); l.songs = l.songs.filter(s => s !== id);
+  l.songs.splice(at ?? l.songs.length, 0, id);
+}
+// Adds every track of an album to playlist `listId`, skipping ones already there.
+async function albumToList(id, listId, at) {
+  const tracks = await albumTracks(id), l = () => state.lists.find(x => x.id === listId);
+  if (!tracks || !l()) return;
+  const fresh = tracks.filter(s => !l().songs.includes(s.id));
+  if (!fresh.length) return toast('Those songs are already in this playlist');
+  change(() => { fresh.forEach(s => state.songs[s.id] = s); l().songs.splice(at ?? l().songs.length, 0, ...fresh.map(s => s.id)); });
+  toast(`Added ${fresh.length} song${fresh.length > 1 ? 's' : ''} to ${l().name}`);
+}
+// Lays an album's tracks out as a block around the drop point (px inside the board).
+async function albumToBoard(id, px, py) {
+  const tracks = await albumTracks(id); if (!tracks) return;
+  const w = cardW(), W = $('board').clientWidth - w, H = $('board').clientHeight - w - 56;
+  const cols = Math.ceil(Math.sqrt(tracks.length) * 1.2), rows = Math.ceil(tracks.length / cols);
+  const sx = cols > 1 ? Math.min(w + 14, W / (cols - 1)) : 0, sy = rows > 1 ? Math.min(w + 60, H / (rows - 1)) : 0;
+  const start = (p, span, max) => Math.max(0, Math.min(max - span, p - w / 2 - span / 2));
+  const x0 = start(px, sx * (cols - 1), W), y0 = start(py, sy * (rows - 1), H);
+  change(() => tracks.forEach((s, i) => { state.songs[s.id] = s; putOnBoard(s.id, (x0 + i % cols * sx) / W, (y0 + Math.floor(i / cols) * sy) / H); }));
+}
+function tidy() {
+  const b = $('board'), w = cardW(), cols = Math.max(1, Math.floor((b.clientWidth - 30) / (w + 22)));
+  const rows = Math.ceil(state.board.length / cols);
+  const ySpan = b.clientHeight - w - 56, top = 76;
+  const step = rows > 1 ? Math.min(w + 66, (ySpan - top) / (rows - 1)) : 0;
+  state.board.forEach((c, i) => {
+    c.x = cols > 1 ? (i % cols) / (cols - 1) * .94 + .03 : .5;
+    c.y = Math.max(0, Math.min(1, (top + Math.floor(i / cols) * step) / ySpan));
+  });
+}
+
+// ---------- drawing ----------
+const cardW = () => innerWidth <= 900 ? 88 : 124;
+const inner = s => `<button class="cover" aria-label="Play ${esc(s.name)} by ${esc(s.artist)}"><img src="${esc(s.art)}" alt="" draggable="false"></button>
+  <div class="t"><b title="${esc(s.name)}">${esc(s.name)}</b><span title="${esc(s.album)}">${esc(s.artist)}</span></div>`;
+const row = (s, from, btn) => `<li class="row" data-song="${esc(s.id)}" data-from="${from}">${inner(s)}${btn}</li>`;
+const addBtn = s => `<button class="icon add" data-act="add" title="Add to playlist" aria-label="Add ${esc(s.name)} to playlist">+</button>`;
+const rmBtn = s => `<button class="icon rm" data-act="rm" title="Remove" aria-label="Remove ${esc(s.name)}">×</button>`;
+
+const albumRow = a => `<li class="row" data-album="${esc(a.id)}"><button class="cover" aria-label="Open ${esc(a.name)} by ${esc(a.artist)}"><img src="${esc(a.art)}" alt="" draggable="false"></button>
+  <div class="t"><b title="${esc(a.name)}">${esc(a.name)}</b><span>${esc([a.count + (a.count === 1 ? ' song' : ' songs'), a.year, a.artist].filter(Boolean).join(', '))}</span></div>
+  <button class="icon add" data-act="add" title="Add whole album to playlist" aria-label="Add all of ${esc(a.name)} to playlist">+</button></li>`;
+function drawResults() {
+  $('crumb').hidden = !open; $('crumbname').textContent = open?.name || '';
+  $('results').innerHTML = mode === 'album' && !open ? albums.map(albumRow).join('') : results.map(s => row(s, 'find', addBtn(s))).join('');
+  $('results').scrollTop = 0; mark();
+}
+function draw() {
+  if (state.lists.filter((l, i) => l.house?.v !== 2 && (l.house = starter(i, l.songs))).length) save();
+  $('cards').innerHTML = state.board.map(c => { const s = song(c.id); return s ? `<div class="card" data-song="${esc(c.id)}" data-from="board"
+    style="left:calc((100% - var(--card,124px)) * ${+c.x});top:calc((100% - var(--card,124px) - 56px) * ${+c.y})">${inner(s)}${addBtn(s)}${rmBtn(s)}</div>` : ''; }).join('');
+  $('empty').hidden = state.board.length > 0; $('empty').style.display = state.board.length ? 'none' : '';
+  $('tidy').disabled = !state.board.length; $('undo').disabled = !past.length;
+  const l = active();
+  $('tabs').innerHTML = state.lists.map(p => `<button data-list="${esc(p.id)}" aria-pressed="${p === l}" title="${esc(p.name)}">${houseIcon(p.house)}<span>${esc(p.name)}</span></button>`).join('') + '<button class="new" data-list="new"><b>+</b><span>New house</span></button>';
+  $('name').value = l.name;
+  $('tracks').innerHTML = l.songs.map(id => song(id) ? row(song(id), 'list', rmBtn(song(id))) : '').join('');
+  $('hint').hidden = l.songs.length > 0;
+  $('playall').disabled = $('copy').disabled = !l.songs.length;
+  drawHouse(); mark();
+}
+
+// ---------- playing ----------
+const audio = new Audio(); audio.volume = .8;
+let now = null, queue = null; // queue = playlist id when playing through a playlist
+function mark() { document.querySelectorAll('[data-song]').forEach(e => e.classList.toggle('on', !!now && e.dataset.song === now.id)); lights(); }
+$('date').textContent = new Date().toLocaleDateString('en', { month: 'short', year: 'numeric' });
+function play(id, from) {
+  const s = song(id); if (!s) return;
+  queue = from === 'list' ? active().id : null;
+  if (now?.id !== id) {
+    now = s; audio.src = s.preview;
+    $('title').textContent = s.name; $('artist').textContent = s.artist;
+    $('art').src = s.art; $('art').hidden = false;
+    $('full').href = 'https://www.youtube.com/results?search_query=' + encodeURIComponent(s.artist + ' ' + s.name); $('full').hidden = false;
+    mark(); drawHouse();
+  }
+  audio.play().catch(() => {}); // load failures are reported by the error event
+}
+function step(d) {
+  const songs = state.lists.find(l => l.id === queue)?.songs; if (!songs || !now) return;
+  const id = songs[songs.indexOf(now.id) + d], q = queue;
+  if (id) { play(id); queue = q; }
+}
+const toggle = () => { if (!now) return; audio.paused ? audio.play().catch(() => {}) : audio.pause(); };
+const glyph = () => { const p = audio.paused; $('glyph').setAttribute('d', p ? 'M7 4l13 8-13 8z' : 'M6 4h4v16H6zM14 4h4v16h-4z'); $('toggle').setAttribute('aria-label', p ? 'Play' : 'Pause'); lights(); };
+audio.onplay = audio.onpause = glyph;
+audio.onended = () => { glyph(); step(1); };
+audio.onerror = () => toast("That clip wouldn't load");
+audio.ontimeupdate = () => { $('seek').value = audio.duration ? audio.currentTime / audio.duration : 0; };
+$('seek').oninput = e => { if (audio.duration) audio.currentTime = e.target.value * audio.duration; };
+$('vol').oninput = e => { audio.volume = +e.target.value; };
+$('toggle').onclick = toggle; $('next').onclick = () => step(1); $('prev').onclick = () => step(-1);
+
+// ---------- dragging ----------
+let drag = null, justDragged = false;
+document.addEventListener('dragstart', e => e.preventDefault());
+document.addEventListener('pointerdown', e => {
+  justDragged = false;
+  const el = e.target.closest('[data-song],[data-album]');
+  if (!el || e.button || drag) return;
+  if (e.pointerType !== 'mouse' && !e.target.closest('.cover,.card')) return; // let touch scroll the lists
+  drag = { el, id: el.dataset.song, album: el.dataset.album, from: el.dataset.from, x: e.clientX, y: e.clientY, pid: e.pointerId, ghost: null };
+});
+function target(e) {
+  const at = document.elementFromPoint(e.clientX, e.clientY);
+  return at?.closest('#list') ? 'list' : at?.closest('#board') ? 'board' : null;
+}
+function listIndex(y) {
+  const rows = [...$('tracks').children].filter(r => r.dataset.song !== drag.id);
+  const i = rows.findIndex(r => { const b = r.getBoundingClientRect(); return y < b.top + b.height / 2; });
+  return { i: i < 0 ? rows.length : i, row: rows[i] };
+}
+function clearHints() {
+  document.querySelectorAll('.before').forEach(r => r.classList.remove('before'));
+  $('tracks').classList.remove('end'); $('list').classList.remove('over'); $('board').classList.remove('over');
+}
+document.addEventListener('pointermove', e => {
+  if (!drag || e.pointerId !== drag.pid) return;
+  if (!drag.ghost) {
+    if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 6) return;
+    const g = drag.ghost = document.createElement('img');
+    g.id = 'ghost'; g.src = drag.el.querySelector('img').src; g.alt = ''; document.body.append(g);
+    document.body.classList.add('drag'); drag.el.classList.add('moving');
+    if (drag.id && drag.from !== 'list') play(drag.id, drag.from); // picking a song up plays it; reordering doesn't interrupt
+  }
+  drag.ghost.style.left = e.clientX + 'px'; drag.ghost.style.top = e.clientY + 'px';
+  clearHints();
+  const t = target(e);
+  if (t) $(t).classList.add('over');
+  if (t === 'list') { const { row } = listIndex(e.clientY); row ? row.classList.add('before') : $('tracks').classList.add('end'); }
+});
+function endDrag(e, drop) {
+  if (!drag || e.pointerId !== drag.pid) return;
+  const d = drag;
+  if (d.ghost) {
+    justDragged = true; setTimeout(() => justDragged = false, 50);
+    const t = drop && target(e), at = t === 'list' ? listIndex(e.clientY).i : 0;
+    d.ghost.remove(); d.el.classList.remove('moving'); document.body.classList.remove('drag'); clearHints();
+    if (d.album) {
+      const b = $('board').getBoundingClientRect();
+      if (t === 'list') albumToList(d.album, active().id, at);
+      if (t === 'board' && view === 'house') albumToList(d.album, active().id);
+      else if (t === 'board') albumToBoard(d.album, e.clientX - b.left, e.clientY - b.top);
+    } else if (t === 'list') change(() => putInList(d.id, at));
+    else if (t === 'board' && view === 'house') dropSong(d.id, e);
+    else if (t === 'board') {
+      const b = $('board').getBoundingClientRect(), w = cardW(), fit = v => Math.max(0, Math.min(1, v));
+      change(() => {
+        putOnBoard(d.id, fit((e.clientX - b.left - w / 2) / (b.width - w)), fit((e.clientY - b.top - w / 2) / (b.height - w - 56)));
+        if (d.from === 'list') active().songs = active().songs.filter(s => s !== d.id);
+      });
+    }
+  }
+  drag = null;
+}
+document.addEventListener('pointerup', e => endDrag(e, true));
+document.addEventListener('pointercancel', e => endDrag(e, false));
+
+// ---------- clicks and keys ----------
+document.addEventListener('click', e => {
+  if (justDragged) return;
+  const al = e.target.closest('[data-album]');
+  if (al) return e.target.closest('[data-act]') ? albumToList(al.dataset.album, active().id) : openAlbum(al.dataset.album);
+  const el = e.target.closest('[data-song]'); if (!el) return;
+  const id = el.dataset.song, from = el.dataset.from, act = e.target.closest('[data-act]')?.dataset.act;
+  if (act === 'add') { const had = active().songs.includes(id); if (!had) change(() => putInList(id)); toast(had ? 'Already in this playlist' : `Added to ${active().name}`); }
+  else if (act === 'rm') change(() => { if (from === 'board') state.board = state.board.filter(c => c.id !== id); else active().songs = active().songs.filter(s => s !== id); });
+  else if (now?.id === id) { if (from === 'list') queue = active().id; toggle(); }
+  else play(id, from);
+});
+document.addEventListener('keydown', e => {
+  const typing = e.target.matches('input:not([type=range])');
+  if (typing) return;
+  if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === 'z') { e.preventDefault(); undo(); }
+  else if (e.key === ' ' && !e.target.closest('button,a')) { e.preventDefault(); toggle(); }
+  else if (e.altKey && /^Arrow(Up|Down)$/.test(e.key)) { // reorder the focused playlist song
+    const r = e.target.closest('#tracks [data-song]'); if (!r) return;
+    e.preventDefault();
+    const id = r.dataset.song, i = active().songs.indexOf(id) + (e.key === 'ArrowUp' ? -1 : 1);
+    if (i < 0 || i >= active().songs.length) return;
+    change(() => putInList(id, i)); $('tracks').children[i]?.querySelector('.cover').focus();
+  }
+});
+$('undo').onclick = undo;
+$('tidy').onclick = () => change(tidy);
+$('tabs').onclick = e => {
+  const id = e.target.closest('[data-list]')?.dataset.list; if (!id) return; sel = -1;
+  if (id === 'new') { change(() => { const l = newList('New house'); state.lists.push(l); state.active = l.id; }); $('name').focus(); $('name').select(); }
+  else { state.active = id; save(); draw(); }
+};
+$('name').onchange = e => { const v = e.target.value.trim(); if (v) change(() => active().name = v); else draw(); };
+$('name').onkeydown = e => { if (e.key === 'Enter') e.target.blur(); };
+$('playall').onclick = () => { const id = active().songs[0]; if (now?.id === id) audio.currentTime = 0; play(id, 'list'); };
+$('copy').onclick = async () => {
+  const text = active().name + '\n' + active().songs.map((id, i) => `${i + 1}. ${song(id).artist} - ${song(id).name}`).join('\n');
+  try { await navigator.clipboard.writeText(text); toast('Copied'); } catch { toast("Couldn't copy"); }
+};
+$('del').onclick = () => {
+  const name = active().name;
+  change(() => { state.lists = state.lists.filter(l => l !== active()); if (!state.lists.length) state.lists.push(newList('My first house')); state.active = state.lists[0].id; });
+  toast(`Deleted ${name}. Undo brings it back.`);
+};
+
+// ---------- houses: every playlist is a house in the town (drawn by town.js) ----------
+// list.house = {v:2, wall, pattern, floor, roof, out, items:[{k, song?, s, and {x,z,r} on the floor or {w,u,h} on a wall}]}
+const PAINT = {
+  out: ['#1f7a3d', '#b8453a', '#3a66b0', '#e2c26a', '#d98aa8', '#e9e4d6'],
+  roof: ['#33333b', '#8a3324', '#2c5a4c', '#4a3a78'],
+  wall: ['#e0c3a0', '#8fc7c0', '#e89a86', '#b9a3e3', '#f3efe6', '#4a5a94'],
+  floor: ['#b87345', '#e0bd90', '#7a4a35', '#cfcac0']
+};
+const PATTERNS = ['plain', 'stripes', 'dots', 'checks'], THINGS = window.Town?.THINGS || {};
+const thing = k => ({ k, s: 1, ...THINGS[k].at });
+const hung = (song, w, u, h) => ({ k: 'song', song, s: 1, w, u, h });
+const starter = (i, songs) => ({
+  v: 2, out: PAINT.out[i % 6], roof: PAINT.roof[i % 4], wall: PAINT.wall[i % 6], floor: PAINT.floor[i % 4], pattern: PATTERNS[i % 4],
+  items: [...['window', 'rug', 'sofa', 'table', 'record', 'lamp', 'plant', 'fridge', 'kid'].filter(k => THINGS[k]).map(thing),
+    ...songs.slice(0, 4).map((id, n) => hung(id, ...[[0, -2.6, 2.2], [0, 2.6, 2.2], [1, -1.2, 2.1], [1, 1.2, 2.1]][n]))]
+});
+const home = () => active().house, limit = (v, a, b) => Math.max(a, Math.min(b, v));
+let view = 'house', sel = -1, fdrag = null, town = false, night = false;
+try { view = localStorage.getItem('musicasa-view') || 'house'; night = localStorage.getItem('musicasa-night') === '1'; } catch {}
+try { Town.init($('town'), { pick: pickItem, move: (i, at) => change(() => Object.assign(home().items[i], at)), visit: visitHouse }); town = true; } catch (e) { $('oops').hidden = false; console.warn(e); }
+
+const nameOf = o => o.k === 'song' ? song(o.song)?.name : THINGS[o.k]?.n;
+const houseIcon = h => town ? `<img src="${Town.houseThumb(h)}" alt="">` : '<b>⌂</b>';
+function drawHouse() {
+  document.body.classList.toggle('house', view === 'house');
+  for (const b of $('views').children) b.setAttribute('aria-pressed', b.dataset.view === view);
+  const h = home(), l = active(); if (!h.items[sel]) sel = -1;
+  $('townname').textContent = l.name; $('people').textContent = `Population ${l.songs.length}`;
+  $('night').setAttribute('aria-pressed', night);
+  if (town) Town.show({
+    house: h, sel, song: now?.id,
+    // a cover only shows while its song lives here
+    items: h.items.map(o => o.k === 'song' ? { ...o, art: song(o.song)?.art, name: nameOf(o), hidden: !song(o.song) || !l.songs.includes(o.song) } : { ...o, hidden: !THINGS[o.k] }),
+    neighbours: state.lists.filter(x => x !== l).map(x => ({ id: x.id, name: x.name, out: x.house.out, roof: x.house.roof }))
+  });
+  $('paint').hidden = sel >= 0; $('edit').hidden = sel < 0;
+  if (sel >= 0) { $('editname').textContent = nameOf(h.items[sel]); $('turnit').hidden = h.items[sel].w != null; }
+  const dots = (part, label) => `<span role="group" aria-label="${label}"><i>${label}</i>${PAINT[part].map((c, i) => `<button data-paint="${part}" data-v="${c}" style="background:${c}" aria-label="${label} colour ${i + 1}" aria-pressed="${h[part] === c}"></button>`).join('')}</span>`;
+  $('paint').innerHTML = dots('out', 'Outside') + dots('roof', 'Roof') + dots('wall', 'Walls') + dots('floor', 'Floor')
+    + `<button class="pill" id="pattern">Wallpaper: ${esc(h.pattern)}</button><button class="pill" id="hang">Hang my songs</button>`;
+}
+function lights() { // music playing: the lamp warms up, the record spins, people dance
+  const on = l => !!now && !audio.paused && l.songs.includes(now.id);
+  if (town) Town.setPlaying(on(active()));
+  document.querySelectorAll('#tabs [data-list]').forEach(b => { const l = state.lists.find(x => x.id === b.dataset.list); b.classList.toggle('lit', !!l && on(l)); });
+}
+function visitHouse(id) { state.active = id; sel = -1; save(); draw(); }
+function pickItem(i) {
+  sel = i; const o = home().items[i];
+  if (o?.k === 'song') now?.id === o.song ? toggle() : play(o.song, 'list');
+  drawHouse(); lights();
+}
+// free spots on the two walls you can see, skipping anything already hanging there
+function freeSpots() {
+  const taken = home().items.filter(o => o.w != null && (o.k !== 'song' || active().songs.includes(o.song))), out = [];
+  for (const w of town ? Town.visibleWalls() : [0, 1])
+    for (const [u, h] of w % 2 ? [[-2.8, 2.1], [-.95, 2.1], [.95, 2.1], [2.8, 2.1]] : [[-3.9, 2.1], [-2, 2.1], [2, 2.1], [3.9, 2.1], [0, 2.1], [-1.9, 4], [0, 4], [1.9, 4]])
+      if (!taken.some(o => o.w === w && o.k !== 'lights' && Math.abs(o.u - u) < (o.k === 'window' ? 1.9 : 1.6) && Math.abs(o.h - h) < 1.6)) out.push({ w, u, h });
+  return out;
+}
+function hangSong(id, at) {
+  keep(id); if (!active().songs.includes(id)) active().songs.push(id);
+  home().items = home().items.filter(o => o.song !== id);
+  home().items.push(hung(id, at.w, at.u, at.h));
+}
+function hangAll() {
+  const up = new Set(home().items.map(o => o.song)), ids = active().songs.filter(id => !up.has(id)), spots = freeSpots();
+  if (!active().songs.length) return toast('Move some songs in first');
+  if (!ids.length) return toast('Every song is already up');
+  if (!spots.length) return toast('These walls are full. Turn the house for more.');
+  change(() => ids.slice(0, spots.length).forEach((id, i) => hangSong(id, spots[i])));
+  if (ids.length > spots.length) toast(`Hung ${spots.length}. Turn the house for more wall.`);
+}
+function dropSong(id, e) { const at = town && Town.spot('song', e.clientX, e.clientY); change(() => at ? hangSong(id, at) : putInList(id)); }
+
+$('things').innerHTML = town ? Object.keys(THINGS).map(k => `<button data-kind="${k}" title="${THINGS[k].n}" aria-label="Add ${THINGS[k].n}"><img src="${Town.thumb(k)}" alt=""></button>`).join('') : '';
+$('views').onclick = e => { const v = e.target.dataset.view; if (!v) return; view = v; try { localStorage.setItem('musicasa-view', v); } catch {} drawHouse(); lights(); };
+$('left').onclick = () => Town.turn(1); $('right').onclick = () => Town.turn(-1);
+$('night').onclick = () => { night = !night; try { localStorage.setItem('musicasa-night', night ? '1' : '0'); } catch {} Town.setNight(night); $('night').setAttribute('aria-pressed', night); };
+if (town) Town.setNight(night);
+
+// drag furniture out of the tray
+document.addEventListener('pointerdown', e => {
+  const el = e.target.closest('[data-kind]'); if (!el || e.button || fdrag) return;
+  fdrag = { kind: el.dataset.kind, src: el.querySelector('img').src, pid: e.pointerId, x: e.clientX, y: e.clientY };
+});
+document.addEventListener('pointermove', e => {
+  const d = fdrag; if (!d || e.pointerId !== d.pid) return;
+  if (!d.ghost) {
+    if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < 5) return;
+    d.ghost = document.createElement('img'); d.ghost.id = 'fghost'; d.ghost.src = d.src; d.ghost.alt = ''; document.body.append(d.ghost); document.body.classList.add('drag');
+  }
+  d.ghost.style.left = e.clientX + 'px'; d.ghost.style.top = e.clientY + 'px';
+});
+function endFurniture(e, drop) {
+  const d = fdrag; if (!d || e.pointerId !== d.pid) return;
+  fdrag = null; if (!d.ghost) return;
+  d.ghost.remove(); document.body.classList.remove('drag'); justDragged = true; setTimeout(() => justDragged = false, 50);
+  const at = drop && Town.spot(d.kind, e.clientX, e.clientY); if (at) addThing(d.kind, at);
+}
+document.addEventListener('pointerup', e => endFurniture(e, true));
+document.addEventListener('pointercancel', e => endFurniture(e, false));
+function addThing(k, at) { change(() => { home().items.push({ ...thing(k), ...at }); sel = home().items.length - 1; }); }
+
+$('house').addEventListener('click', e => {
+  const b = e.target.closest('button'), h = home(); if (justDragged || !b) return;
+  if (b.dataset.kind) { const w = THINGS[b.dataset.kind].wall && Town.visibleWalls()[0]; addThing(b.dataset.kind, w === undefined || w === false ? {} : { w }); }
+  else if (b.dataset.paint) change(() => h[b.dataset.paint] = b.dataset.v);
+  else if (b.id === 'pattern') change(() => h.pattern = PATTERNS[(PATTERNS.indexOf(h.pattern) + 1) % 4]);
+  else if (b.id === 'hang') hangAll();
+  else if (b.dataset.do) edit(b.dataset.do);
+});
+function edit(what) {
+  if (what === 'done') { sel = -1; return drawHouse(); }
+  change(() => {
+    const items = home().items, o = items[sel]; if (!o) return;
+    if (what === 'turn') o.r = ((o.r || 0) + 1) % 4;
+    if (what === 'big') o.s = Math.min(2, o.s * 1.15);
+    if (what === 'small') o.s = Math.max(.5, o.s / 1.15);
+    if (what === 'rm') { items.splice(sel, 1); sel = -1; }
+  });
+}
+document.addEventListener('keydown', e => { // arrows nudge the selected thing, Delete removes it
+  if (sel < 0 || view !== 'house' || e.altKey || e.metaKey || e.ctrlKey || e.target.matches('input')) return;
+  if (e.key === 'Escape') return edit('done');
+  if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); return edit('rm'); }
+  const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (!d) return;
+  e.preventDefault();
+  change(() => { const o = home().items[sel]; if (o.w != null) { o.u = limit(o.u + d[0] * .2, -4.1, 4.1); o.h = limit(o.h - d[1] * .2, .9, 4.8); } else { o.x = limit(o.x + d[0] * .2, -4.5, 4.5); o.z = limit(o.z + d[1] * .2, -3.5, 3.5); } });
+});
+
+// ---------- search (Apple's public search, no key needed) ----------
+let latest = 0, timer; const cache = new Map();
+// Loaded as a script because Apple blocks fetch() from a page opened as a file.
+function jsonp(url) {
+  return new Promise((ok, fail) => {
+    const cb = 'cb' + Date.now() + Math.random().toString(36).slice(2, 8), el = document.createElement('script');
+    const done = (f, v) => { clearTimeout(t); el.remove(); window[cb] = () => {}; f(v); };
+    const t = setTimeout(() => done(fail, new Error('timeout')), 12000);
+    window[cb] = v => done(ok, v);
+    el.onerror = () => done(fail, new Error('failed'));
+    el.src = url + '&callback=' + cb; document.head.append(el);
+  });
+}
+const API = 'https://itunes.apple.com/', art = x => (x.artworkUrl100 || '').replace('100x100', '300x300');
+const toSong = x => ({ id: String(x.trackId), name: x.trackName, artist: x.artistName, album: x.collectionName, art: art(x), preview: x.previewUrl });
+const toAlbum = x => ({ id: String(x.collectionId), name: x.collectionName, artist: x.artistName, art: art(x), count: x.trackCount, year: (x.releaseDate || '').slice(0, 4) });
+const say = msg => { $('status').textContent = msg; $('status').hidden = !msg; };
+async function search(term) {
+  const me = ++latest, kind = mode, key = kind + ':' + term; say('Searching…');
+  try {
+    if (!cache.has(key)) {
+      const data = await jsonp(`${API}search?media=music&entity=${kind}&limit=200&country=${STORE}&term=${encodeURIComponent(term)}`);
+      const seen = new Set(), want = term.toLowerCase();
+      const list = (kind === 'album' ? data.results.map(toAlbum) : data.results.filter(x => x.previewUrl).map(toSong))
+        .filter(s => { const k = (s.name + '|' + s.artist).toLowerCase(); return !seen.has(k) && seen.add(k); });
+      const hit = s => s.artist.toLowerCase().includes(want) ? 0 : 1; // the artist you typed comes first
+      cache.set(key, list.sort((a, b) => hit(a) - hit(b)));
+    }
+    if (me !== latest) return;
+    const found = cache.get(key); open = null;
+    if (kind === 'album') albums = found; else results = found;
+    drawResults(); say(found.length ? '' : `Nothing found for “${term}”`);
+  } catch {
+    if (me === latest) say("Search didn't respond. Wait a few seconds and try again.");
+  }
+}
+// All playable tracks of an album in order, or null (after a message) if there are none.
+async function albumTracks(id) {
+  const key = 'tracks:' + id;
+  try {
+    if (!cache.has(key)) {
+      toast('Loading album…');
+      const data = await jsonp(`${API}lookup?id=${encodeURIComponent(id)}&entity=song&limit=200&country=${STORE}`);
+      cache.set(key, data.results.filter(x => x.wrapperType === 'track' && x.previewUrl)
+        .sort((a, b) => a.discNumber - b.discNumber || a.trackNumber - b.trackNumber).map(toSong));
+      toast('');
+    }
+    if (cache.get(key).length) return cache.get(key);
+    toast('No playable clips on that album');
+  } catch { toast("That album didn't load. Try again in a few seconds."); }
+  return null;
+}
+async function openAlbum(id) {
+  const me = ++latest, a = albums.find(x => x.id === id), tracks = await albumTracks(id);
+  if (!tracks || me !== latest) return;
+  open = a; results = tracks; drawResults(); say('');
+}
+$('back').onclick = () => { latest++; open = null; drawResults(); };
+$('addall').onclick = () => { if (open) albumToList(open.id, active().id); };
+$('modes').onclick = e => {
+  const m = e.target.dataset.mode; if (!m || m === mode) return;
+  mode = m; open = null; albums = []; results = []; clearTimeout(timer);
+  for (const b of $('modes').children) b.setAttribute('aria-pressed', b.dataset.mode === m);
+  latest++; say(''); drawResults();
+  const v = $('q').value.trim(); if (v) search(v);
+};
+$('q').oninput = e => { clearTimeout(timer); const v = e.target.value.trim(); if (v) timer = setTimeout(() => search(v), 500); };
+$('q').onkeydown = e => { const v = e.target.value.trim(); if (e.key === 'Enter' && v) { clearTimeout(timer); search(v); } };
+
+// ---------- start ----------
+draw(); $('q').value = FIRST_SEARCH;
+search(FIRST_SEARCH).then(() => {
+  if (!firstRun || state.board.length || !results.length) return;
+  // First visit: scatter a few songs, one per album cover where possible.
+  const used = new Set(), picks = results.filter(s => !used.has(s.art) && used.add(s.art)).slice(0, 8);
+  const spots = [[.06, .2], [.4, .13], [.8, .26], [.22, .56], [.6, .5], [.96, .66], [.04, .93], [.48, .94]];
+  picks.forEach((s, i) => putOnBoard(s.id, ...spots[i])); save(); draw();
+});
+}
+</script>
+</body>
+</html>
