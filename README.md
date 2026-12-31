@@ -30,7 +30,9 @@ real functionality coming soon. meanwhile, enjoy the view of the house at night.
 
 ---
 
-<img src="docs/night.png" width="400" alt="the same town at night, with the lamp and the neighbours' windows lit, showing a playlist called roc x mac ayres">
+<img src="docs/night.png" alt="the same town at night, with the lamp and the neighbours' windows lit, showing a playlist called roc x mac ayres">
+
+---
 
 ### built with
 - HTML/CSS/JS
@@ -46,6 +48,6 @@ real functionality coming soon. meanwhile, enjoy the view of the house at night.
 
 ---
 
-### bye for now ૮ ྀིᴗ͈ . ᴗ͈ ྀིა RAT IS YOIUUUUUU
+### bye for now ૮ ྀིᴗ͈ . ᴗ͈ ྀིა [RAT IS YOIUUUUUU](https://www.youtube.com/watch?v=7V78w3DgGpY)
 
 
