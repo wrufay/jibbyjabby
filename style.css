@@ -93,9 +93,9 @@ body.house :is(#cards,#empty,#tidy),body:not(.house) :is(#house,.only3d){display
 #bar img{width:48px;height:48px;border:1px solid var(--line);flex:none}
 #bar .t{width:200px}
 #bar button{width:44px;height:42px;flex:none;display:grid;place-items:center;margin-right:-13px}
-#bar #next{margin-right:0}
+#bar #loop{margin-right:0}
 #bar svg{width:20px;height:20px;fill:currentColor}
-#bar #toggle{background:var(--sel)}
+#bar #toggle,#bar #loop[aria-pressed=true]{background:var(--sel);color:#111}
 #seek{flex:1}#vol{width:90px}
 input[type=range]{appearance:none;-webkit-appearance:none;background:none;height:26px;margin:0}
 input[type=range]::-webkit-slider-runnable-track{height:8px;background:var(--paper);border:1px solid var(--line);box-shadow:inset 2px 2px var(--sunk)}
@@ -115,7 +115,7 @@ input[type=range]::-moz-range-thumb{width:12px;height:22px;background:var(--grey
   #tools .pill,#views .pill{padding:0 9px}
   #bar{padding:7px 9px}#bar .t{flex:1;width:auto}
 }
-@media(max-width:560px){#views{top:50px}#seek,#prev,#bar img{display:none}}
+@media(max-width:560px){#views{top:50px}#seek,#bar #prev,#bar img{display:none}#bar a{white-space:normal;width:76px;font-size:17px;line-height:1}}
 /* anything on yellow keeps dark text, day or night */
 .row.on,.card.on,.card.on .t span,.pill.solid:not(:disabled),[aria-pressed=true].pill,#modes [aria-pressed=true],#bar #toggle{color:#111}
 .row.on .icon,.card.on .icon{color:var(--ink)}

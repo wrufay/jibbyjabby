@@ -62,6 +62,7 @@
   <button id="prev" aria-label="Previous"><svg viewBox="0 0 24 24"><path d="M5 5h3v14H5zM20 5v14L9 12z"/></svg></button>
   <button id="toggle" aria-label="Play"><svg viewBox="0 0 24 24"><path id="glyph" d="M7 4l13 8-13 8z"/></svg></button>
   <button id="next" aria-label="Next"><svg viewBox="0 0 24 24"><path d="M16 5h3v14h-3zM4 5l11 7-11 7z"/></svg></button>
+  <button id="loop" aria-label="Loop" title="Loop" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M7 7h9v3l5-4.500-5-4.500v3H4v8h3zM17 17H8v-3l-5 4.500 5 4.500v-3h12v-8h-3z"/></svg></button>
   <input id="seek" type="range" min="0" max="1" step="any" value="0" aria-label="Position in clip">
   <input id="vol" type="range" min="0" max="1" step="any" value="0.8" aria-label="Volume">
   <a id="full" target="_blank" rel="noopener" hidden>Full song on YouTube</a>
@@ -183,13 +184,20 @@ function play(id, from) {
 }
 function step(d) {
   const songs = state.lists.find(l => l.id === queue)?.songs; if (!songs || !now) return;
-  const id = songs[songs.indexOf(now.id) + d], q = queue;
+  const at = songs.indexOf(now.id) + d, id = songs[loop ? (at + songs.length) % songs.length : at], q = queue;
   if (id) { play(id); queue = q; }
 }
 const toggle = () => { if (!now) return; audio.paused ? audio.play().catch(() => {}) : audio.pause(); };
 const glyph = () => { const p = audio.paused; $('glyph').setAttribute('d', p ? 'M7 4l13 8-13 8z' : 'M6 4h4v16H6zM14 4h4v16h-4z'); $('toggle').setAttribute('aria-label', p ? 'Play' : 'Pause'); lights(); };
 audio.onplay = audio.onpause = glyph;
-audio.onended = () => { glyph(); step(1); };
+audio.onended = () => {
+  glyph();
+  if (loop && !state.lists.find(l => l.id === queue)?.songs.length) audio.play().catch(() => {}); // not playing from a playlist: repeat the song
+  else step(1);
+};
+let loop = false; try { loop = localStorage.getItem('jibbyjabby-loop') === '1'; } catch {}
+const showLoop = () => $('loop').setAttribute('aria-pressed', loop); showLoop();
+$('loop').onclick = () => { loop = !loop; try { localStorage.setItem('jibbyjabby-loop', loop ? '1' : '0'); } catch {} showLoop(); };
 audio.onerror = () => toast("That clip wouldn't load");
 audio.ontimeupdate = () => { $('seek').value = audio.duration ? audio.currentTime / audio.duration : 0; };
 $('seek').oninput = e => { if (audio.duration) audio.currentTime = e.target.value * audio.duration; };
