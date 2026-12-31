@@ -182,7 +182,7 @@ input[type=range]::-moz-range-thumb{width:12px;height:22px;background:var(--grey
 
 <footer id="bar" aria-label="Player">
   <img id="art" alt="" hidden>
-  <div class="t"><b id="title">Pick up a song to hear it</b><span id="artist">30-second clips</span></div>
+  <div class="t"><b id="title">Click a song to hear it</b><span id="artist">30-second clips</span></div>
   <button id="prev" aria-label="Previous"><svg viewBox="0 0 24 24"><path d="M5 5h3v14H5zM20 5v14L9 12z"/></svg></button>
   <button id="toggle" aria-label="Play"><svg viewBox="0 0 24 24"><path id="glyph" d="M7 4l13 8-13 8z"/></svg></button>
   <button id="next" aria-label="Next"><svg viewBox="0 0 24 24"><path d="M16 5h3v14h-3zM4 5l11 7-11 7z"/></svg></button>
@@ -350,7 +350,6 @@ document.addEventListener('pointermove', e => {
     const g = drag.ghost = document.createElement('img');
     g.id = 'ghost'; g.src = drag.el.querySelector('img').src; g.alt = ''; document.body.append(g);
     document.body.classList.add('drag'); drag.el.classList.add('moving');
-    if (drag.id && drag.from !== 'list') play(drag.id, drag.from); // picking a song up plays it; reordering doesn't interrupt
   }
   drag.ghost.style.left = e.clientX + 'px'; drag.ghost.style.top = e.clientY + 'px';
   clearHints();
